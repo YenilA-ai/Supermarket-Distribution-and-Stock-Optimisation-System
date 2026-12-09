@@ -1,14 +1,15 @@
+
 package model;
 
 public class Product {
 
     private final String productId;
     private String productName;
-    private String category;
+    private Category category;
     private double unitPrice;
 
     public Product(String productId, String productName,
-                   String category, double unitPrice) {
+                   Category category, double unitPrice) {
 
         if (productId == null || productId.isBlank()) {
             throw new IllegalArgumentException("Product ID cannot be empty.");
@@ -18,7 +19,7 @@ public class Product {
             throw new IllegalArgumentException("Product name cannot be empty.");
         }
 
-        if (category == null || category.isBlank()) {
+        if (category == null) {
             throw new IllegalArgumentException("Category cannot be empty.");
         }
 
@@ -40,7 +41,7 @@ public class Product {
         return productName;
     }
 
-    public String getCategory() {
+    public Category getCategory() {
         return category;
     }
 
@@ -55,8 +56,8 @@ public class Product {
         this.productName = productName;
     }
 
-    public void setCategory(String category) {
-        if (category == null || category.isBlank()) {
+    public void setCategory(Category category) {
+        if (category == null) {
             throw new IllegalArgumentException("Category cannot be empty.");
         }
         this.category = category;
@@ -73,7 +74,7 @@ public class Product {
     public String toString() {
         return "Product ID: " + productId
                 + "\nProduct Name: " + productName
-                + "\nCategory: " + category
+                + "\nCategory: " + category.getCategoryName()
                 + "\nUnit Price: £" + String.format("%.2f", unitPrice);
     }
 }
