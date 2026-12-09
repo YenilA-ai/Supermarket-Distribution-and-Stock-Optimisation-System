@@ -5,7 +5,9 @@ import model.ReplenishmentRequest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 
@@ -25,8 +27,9 @@ public class ReplenishmentRequestManager {
                                 / r.getQuantityRequired()
                 )
                 .thenComparing(
-                        ReplenishmentRequest::getExpectedDemand,
-                        Comparator.reverseOrder()
+                        Comparator.comparingDouble(
+                                ReplenishmentRequest::getExpectedDemand
+                        ).reversed()
                 )
                 .thenComparing(
                         ReplenishmentRequest::getDeliveryDeadline
@@ -96,6 +99,85 @@ public class ReplenishmentRequestManager {
         }
 
         return result;
+    }
+
+    public Map<String, Integer> processPendingRequests(
+            InventoryManager inventoryManager) {
+
+        if (inventoryManager == null) {
+            throw new IllegalArgumentException(
+                    "Inventory manager cannot be null."
+            );
+        }
+
+        Map<String, Integer> results = new LinkedHashMap<>();
+
+        List<ReplenishmentRequest> pendingRequests =
+                getPendingRequests();
+
+        for (ReplenishmentRequest request : pendingRequests) {
+
+            inventoryManager.getInventory(request.getStoreId());
+
+            int required = request.getQuantityRequired();
+            int available = 0;
+
+            for (String centreId :
+                    inventoryManager.getDistributionCentres().keySet()) {
+
+                available += inventoryManager.getStock(
+                        centreId,
+                        request.getProductId()
+                );
+            }
+
+            if (available < required) {
+                results.put(request.getRequestId(), 0);
+                continue;
+            }
+
+            int remaining = required;
+
+            for (String centreId :
+                    inventoryManager.getDistributionCentres().keySet()) {
+
+                int centreStock = inventoryManager.getStock(
+                        centreId,
+                        request.getProductId()
+                );
+
+                if (centreStock == 0) {
+                    continue;
+                }
+
+                int allocated = Math.min(centreStock, remaining);
+
+                inventoryManager.removeStock(
+                        centreId,
+                        request.getProductId(),
+                        allocated
+                );
+
+                remaining -= allocated;
+
+                if (remaining == 0) {
+                    break;
+                }
+            }
+
+            inventoryManager.addStock(
+                    request.getStoreId(),
+                    request.getProductId(),
+                    required
+            );
+
+            results.put(request.getRequestId(), required);
+
+            requests.remove(request);
+            requestIds.remove(request.getRequestId());
+        }
+
+        return results;
     }
 
     public int getRequestCount() {
