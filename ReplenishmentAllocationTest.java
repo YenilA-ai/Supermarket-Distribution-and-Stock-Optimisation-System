@@ -24,11 +24,11 @@ public class ReplenishmentAllocationTest {
         inventoryManager.registerStore(store);
         inventoryManager.registerDistributionCentre(centre);
 
-        inventoryManager.addStock("DC001", "P001", 100);
-
         LocalDateTime now = LocalDateTime.now();
 
-        ReplenishmentRequest request = new ReplenishmentRequest(
+        inventoryManager.addStock("DC001", "P001", 100);
+
+        ReplenishmentRequest fullRequest = new ReplenishmentRequest(
                 "R001",
                 "S001",
                 "P001",
@@ -40,16 +40,59 @@ public class ReplenishmentAllocationTest {
                 now.plusDays(2)
         );
 
-        requestManager.addRequest(request);
+        requestManager.addRequest(fullRequest);
 
-        Map<String, Integer> results =
+        Map<String, Integer> fullResults =
                 requestManager.processPendingRequests(inventoryManager);
 
-        check(results.get("R001") == 50, "Full stock allocation");
+        check(fullResults.get("R001") == 50,
+                "Full stock allocation");
         check(inventoryManager.getStock("DC001", "P001") == 50,
                 "Distribution centre stock update");
         check(inventoryManager.getStock("S001", "P001") == 50,
                 "Store stock update");
+
+        inventoryManager.addStock("DC001", "P002", 30);
+
+        ReplenishmentRequest partialRequest = new ReplenishmentRequest(
+                "R002",
+                "S001",
+                "P002",
+                50,
+                5,
+                RequestPriority.MEDIUM,
+                now,
+                60,
+                now.plusDays(3)
+        );
+
+        requestManager.addRequest(partialRequest);
+
+        Map<String, Integer> partialResults =
+                requestManager.processPendingRequests(inventoryManager);
+
+        check(partialResults.get("R002") == 30,
+                "Allocate available stock partially");
+        check(inventoryManager.getStock("DC001", "P002") == 0,
+                "Update distribution centre after partial allocation");
+        check(inventoryManager.getStock("S001", "P002") == 30,
+                "Update store after partial allocation");
+        check(requestManager.getRequestCount() == 1,
+                "Keep partially fulfilled request pending");
+
+        inventoryManager.addStock("DC001", "P002", 20);
+
+        Map<String, Integer> remainingResults =
+                requestManager.processPendingRequests(inventoryManager);
+
+        check(remainingResults.get("R002") == 20,
+                "Allocate remaining requested stock");
+        check(inventoryManager.getStock("S001", "P002") == 50,
+                "Complete store stock allocation");
+        check(inventoryManager.getStock("DC001", "P002") == 0,
+                "Update centre after final allocation");
+        check(requestManager.getRequestCount() == 0,
+                "Remove completed request");
 
         System.out.println("All replenishment allocation tests passed!");
     }
