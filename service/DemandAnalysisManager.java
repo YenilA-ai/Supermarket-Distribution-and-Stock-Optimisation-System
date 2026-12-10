@@ -1,10 +1,10 @@
+
 package service;
 
 import model.DemandRecord;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +97,58 @@ public class DemandAnalysisManager {
         );
 
         return ranking;
+    }
+
+    public List<Map.Entry<String, Integer>> getLowDemandProducts(
+            int maximumDemand) {
+
+        if (maximumDemand < 0) {
+            throw new IllegalArgumentException(
+                    "Maximum demand cannot be negative."
+            );
+        }
+
+        List<Map.Entry<String, Integer>> result = new ArrayList<>();
+
+        for (Map.Entry<String, Integer> entry :
+                getProductDemand().entrySet()) {
+
+            if (entry.getValue() <= maximumDemand) {
+                result.add(entry);
+            }
+        }
+
+        result.sort(
+                Map.Entry.comparingByValue()
+        );
+
+        return result;
+    }
+
+    public List<Map.Entry<String, Integer>> getHighDemandStores(
+            int minimumDemand) {
+
+        if (minimumDemand < 0) {
+            throw new IllegalArgumentException(
+                    "Minimum demand cannot be negative."
+            );
+        }
+
+        List<Map.Entry<String, Integer>> result = new ArrayList<>();
+
+        for (Map.Entry<String, Integer> entry :
+                getStoreDemand().entrySet()) {
+
+            if (entry.getValue() >= minimumDemand) {
+                result.add(entry);
+            }
+        }
+
+        result.sort(
+                Map.Entry.<String, Integer>comparingByValue().reversed()
+        );
+
+        return result;
     }
 
     public int getRecordCount() {

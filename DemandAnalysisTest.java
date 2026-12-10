@@ -1,7 +1,9 @@
+
 import model.DemandRecord;
 import service.DemandAnalysisManager;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 public class DemandAnalysisTest {
@@ -40,6 +42,20 @@ public class DemandAnalysisTest {
 
         check(manager.getTopSellingProducts().get(0)
                 .getKey().equals("P001"), "Top selling product");
+
+        List<Map.Entry<String, Integer>> lowDemand =
+                manager.getLowDemandProducts(25);
+
+        check(lowDemand.size() == 1
+                && lowDemand.get(0).getKey().equals("P002"),
+                "Low demand products");
+
+        List<Map.Entry<String, Integer>> highDemandStores =
+                manager.getHighDemandStores(40);
+
+        check(highDemandStores.size() == 1
+                && highDemandStores.get(0).getKey().equals("S002"),
+                "High demand stores");
 
         System.out.println("All demand analysis tests passed!");
     }
