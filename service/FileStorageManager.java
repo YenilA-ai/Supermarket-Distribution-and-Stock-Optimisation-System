@@ -7,11 +7,13 @@ import model.Store;
 import model.DistributionCentre;
 import model.Supplier;
 import model.Inventory;
+import model.DemandRecord;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -220,6 +222,45 @@ public class FileStorageManager {
         }
 
         return suppliers;
+    }
+
+    public void saveDemandRecords(DemandAnalysisManager manager)
+            throws IOException {
+
+        List<String> lines = new ArrayList<>();
+
+        for (DemandRecord record : manager.getRecords()) {
+            lines.add(
+                    encode(record.getStoreId()) + "|"
+                            + encode(record.getProductId()) + "|"
+                            + record.getQuantitySold() + "|"
+                            + record.getSaleDate()
+            );
+        }
+
+        writeFile("demand_records.txt", lines);
+    }
+
+    public void loadDemandRecords(DemandAnalysisManager manager)
+            throws IOException {
+
+        for (String line : readFile("demand_records.txt")) {
+
+            String[] fields = line.split("\\|", -1);
+
+            if (fields.length != 4) {
+                continue;
+            }
+
+            manager.addRecord(
+                    new DemandRecord(
+                            decode(fields[0]),
+                            decode(fields[1]),
+                            Integer.parseInt(fields[2]),
+                            LocalDate.parse(fields[3])
+                    )
+            );
+        }
     }
 
     public void saveInventory(InventoryManager manager)

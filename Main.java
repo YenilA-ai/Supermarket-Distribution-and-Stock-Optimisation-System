@@ -1,5 +1,7 @@
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Scanner;
@@ -10,8 +12,11 @@ import model.Store;
 import model.DistributionCentre;
 import model.Supplier;
 import model.Inventory;
+import model.DemandRecord;
+
 import service.InventoryManager;
 import service.FileStorageManager;
+import service.DemandAnalysisManager;
 
 public class Main {
 
@@ -19,6 +24,9 @@ public class Main {
 
     private static final InventoryManager inventoryManager =
             new InventoryManager();
+
+    private static final DemandAnalysisManager demandManager =
+            new DemandAnalysisManager();
 
     private static final Map<String, Category> categories =
             new LinkedHashMap<>();
@@ -100,6 +108,21 @@ public class Main {
                     case 15:
                         displaySuppliers();
                         break;
+                    case 16:
+                        recordSale();
+                        break;
+                    case 17:
+                        displayProductDemand();
+                        break;
+                    case 18:
+                        displayStoreDemand();
+                        break;
+                    case 19:
+                        searchDemandBetweenDates();
+                        break;
+                    case 20:
+                        displayTopSellingProducts();
+                        break;
                     case 0:
                         saveData();
                         running = false;
@@ -134,6 +157,11 @@ public class Main {
         System.out.println("13. Find Low Stock Products");
         System.out.println("14. Register Supplier");
         System.out.println("15. View Suppliers");
+        System.out.println("16. Record a Sale");
+        System.out.println("17. View Product Demand");
+        System.out.println("18. View Store Demand");
+        System.out.println("19. Search Demand Between Dates");
+        System.out.println("20. View Top-Selling Products");
         System.out.println("0. Exit");
         System.out.println("===============================");
     }
@@ -152,6 +180,8 @@ public class Main {
 
         storage.loadInventory(inventoryManager);
 
+        storage.loadDemandRecords(demandManager);
+
         System.out.println("Saved data loaded successfully.");
     }
 
@@ -166,6 +196,7 @@ public class Main {
             );
             storage.saveSuppliers(suppliers);
             storage.saveInventory(inventoryManager);
+            storage.saveDemandRecords(demandManager);
 
             System.out.println("Data saved successfully.");
 
@@ -503,6 +534,170 @@ public class Main {
         for (Supplier supplier : suppliers.values()) {
             System.out.println(supplier);
             System.out.println("--------------------");
+        }
+    }
+
+    private static void recordSale() {
+
+        System.out.println("\n--- Record a Sale ---");
+
+        if (inventoryManager.getStores().isEmpty()) {
+            System.out.println("Register a store before recording sales.");
+            return;
+        }
+
+        String storeId = readText("Store ID: ");
+
+        if (!inventoryManager.getStores().containsKey(storeId)) {
+            throw new IllegalArgumentException("Store not found.");
+        }
+
+        String productId = readText("Product ID: ");
+
+        checkProductExists(productId);
+
+        int quantity = readInteger("Quantity sold: ");
+
+        inventoryManager.removeStock(storeId, productId, quantity);
+
+        DemandRecord record = new DemandRecord(
+                storeId,
+                productId,
+                quantity,
+                LocalDate.now()
+        );
+
+        demandManager.addRecord(record);
+
+        saveData();
+
+        System.out.println("Sale recorded successfully.");
+    }
+
+    private static void displayProductDemand() {
+
+        System.out.println("\n--- Product Demand ---");
+
+        Map<String, Integer> demand =
+                demandManager.getProductDemand();
+
+        if (demand.isEmpty()) {
+            System.out.println("No demand records available.");
+            return;
+        }
+
+        for (Map.Entry<String, Integer> entry : demand.entrySet()) {
+
+            Product product = products.get(entry.getKey());
+
+            String productName = product == null
+                    ? "Unknown Product"
+                    : product.getProductName();
+
+            System.out.println(
+                    productName + " (" + entry.getKey() + ")"
+                            + " | Total Sold: " + entry.getValue()
+            );
+        }
+    }
+
+    private static void displayStoreDemand() {
+
+        System.out.println("\n--- Store Demand ---");
+
+        Map<String, Integer> demand =
+                demandManager.getStoreDemand();
+
+        if (demand.isEmpty()) {
+            System.out.println("No demand records available.");
+            return;
+        }
+
+        for (Map.Entry<String, Integer> entry : demand.entrySet()) {
+
+            Store store = inventoryManager.getStores().get(entry.getKey());
+
+            String storeName = store == null
+                    ? "Unknown Store"
+                    : store.getStoreName();
+
+            System.out.println(
+                    storeName + " (" + entry.getKey() + ")"
+                            + " | Total Sold: " + entry.getValue()
+            );
+        }
+    }
+
+    private static void searchDemandBetweenDates() {
+
+        System.out.println("\n--- Demand Between Dates ---");
+
+        try {
+            LocalDate startDate = LocalDate.parse(
+                    readText("Start date (YYYY-MM-DD): ")
+            );
+
+            LocalDate endDate = LocalDate.parse(
+                    readText("End date (YYYY-MM-DD): ")
+            );
+
+            Map<String, Integer> demand =
+                    demandManager.getDemandBetweenDates(
+                            startDate,
+                            endDate
+                    );
+
+            if (demand.isEmpty()) {
+                System.out.println("No demand records found for this period.");
+                return;
+            }
+
+            for (Map.Entry<String, Integer> entry : demand.entrySet()) {
+
+                Product product = products.get(entry.getKey());
+
+                String productName = product == null
+                        ? "Unknown Product"
+                        : product.getProductName();
+
+                System.out.println(
+                        productName + " (" + entry.getKey() + ")"
+                                + " | Quantity Sold: " + entry.getValue()
+                );
+            }
+
+        } catch (DateTimeParseException e) {
+            System.out.println("Enter dates in YYYY-MM-DD format.");
+        }
+    }
+
+    private static void displayTopSellingProducts() {
+
+        System.out.println("\n--- Top-Selling Products ---");
+
+        if (demandManager.getRecordCount() == 0) {
+            System.out.println("No demand records available.");
+            return;
+        }
+
+        int rank = 1;
+
+        for (Map.Entry<String, Integer> entry :
+                demandManager.getTopSellingProducts()) {
+
+            Product product = products.get(entry.getKey());
+
+            String productName = product == null
+                    ? "Unknown Product"
+                    : product.getProductName();
+
+            System.out.println(
+                    rank + ". " + productName
+                            + " (" + entry.getKey() + ")"
+                            + " | Total Sold: " + entry.getValue()
+            );
+
+            rank++;
         }
     }
 
