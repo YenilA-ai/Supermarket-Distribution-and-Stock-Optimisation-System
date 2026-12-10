@@ -114,11 +114,7 @@ public class DemandAnalysisManager {
         List<Map.Entry<String, Integer>> ranking =
                 new ArrayList<>(getProductDemand().entrySet());
 
-        ranking.sort(
-                Map.Entry.<String, Integer>comparingByValue().reversed()
-        );
-
-        return ranking;
+        return SortingManager.mergeSort(ranking, true);
     }
 
     public List<Map.Entry<String, Integer>> getLowDemandProducts(
@@ -140,9 +136,7 @@ public class DemandAnalysisManager {
             }
         }
 
-        result.sort(Map.Entry.comparingByValue());
-
-        return result;
+        return SortingManager.mergeSort(result, false);
     }
 
     public List<Map.Entry<String, Integer>> getHighDemandStores(
@@ -164,11 +158,7 @@ public class DemandAnalysisManager {
             }
         }
 
-        result.sort(
-                Map.Entry.<String, Integer>comparingByValue().reversed()
-        );
-
-        return result;
+        return SortingManager.mergeSort(result, true);
     }
 
     public Map<String, Map<Integer, Integer>> getSeasonalDemandByProduct() {
