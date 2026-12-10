@@ -1,6 +1,7 @@
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -13,10 +14,13 @@ import model.DistributionCentre;
 import model.Supplier;
 import model.Inventory;
 import model.DemandRecord;
+import model.ReplenishmentRequest;
+import model.RequestPriority;
 
 import service.InventoryManager;
 import service.FileStorageManager;
 import service.DemandAnalysisManager;
+import service.ReplenishmentRequestManager;
 
 public class Main {
 
@@ -27,6 +31,9 @@ public class Main {
 
     private static final DemandAnalysisManager demandManager =
             new DemandAnalysisManager();
+
+    private static final ReplenishmentRequestManager replenishmentManager =
+            new ReplenishmentRequestManager();
 
     private static final Map<String, Category> categories =
             new LinkedHashMap<>();
@@ -123,6 +130,18 @@ public class Main {
                     case 20:
                         displayTopSellingProducts();
                         break;
+                    case 21:
+                        registerReplenishmentRequest();
+                        break;
+                    case 22:
+                        displayPendingRequests();
+                        break;
+                    case 23:
+                        processReplenishmentRequests();
+                        break;
+                    case 24:
+                        cancelReplenishmentRequest();
+                        break;
                     case 0:
                         saveData();
                         running = false;
@@ -162,6 +181,10 @@ public class Main {
         System.out.println("18. View Store Demand");
         System.out.println("19. Search Demand Between Dates");
         System.out.println("20. View Top-Selling Products");
+        System.out.println("21. Register Replenishment Request");
+        System.out.println("22. View Pending Replenishment Requests");
+        System.out.println("23. Process Replenishment Requests");
+        System.out.println("24. Cancel Replenishment Request");
         System.out.println("0. Exit");
         System.out.println("===============================");
     }
@@ -698,6 +721,155 @@ public class Main {
             );
 
             rank++;
+        }
+    }
+
+
+    private static void registerReplenishmentRequest() {
+
+        System.out.println("\n--- Register Replenishment Request ---");
+
+        String requestId = readText("Request ID: ");
+        String storeId = readText("Store ID: ");
+        String productId = readText("Product ID: ");
+
+        if (!inventoryManager.getStores().containsKey(storeId)) {
+            throw new IllegalArgumentException("Store not found.");
+        }
+
+        checkProductExists(productId);
+
+        int quantity = readInteger("Quantity required: ");
+        int currentStock = inventoryManager.getStock(storeId, productId);
+
+        System.out.println("Select priority:");
+        System.out.println("1. HIGH");
+        System.out.println("2. MEDIUM");
+        System.out.println("3. LOW");
+
+        RequestPriority priority;
+
+        while (true) {
+            int priorityChoice = readInteger("Priority: ");
+
+            if (priorityChoice == 1) {
+                priority = RequestPriority.HIGH;
+                break;
+            } else if (priorityChoice == 2) {
+                priority = RequestPriority.MEDIUM;
+                break;
+            } else if (priorityChoice == 3) {
+                priority = RequestPriority.LOW;
+                break;
+            }
+
+            System.out.println("Choose 1, 2 or 3.");
+        }
+
+        double expectedDemand = readDouble("Expected demand: ");
+
+        LocalDateTime requestDateTime = LocalDateTime.now();
+        LocalDateTime deliveryDeadline;
+
+        while (true) {
+            String deadline = readText(
+                    "Delivery deadline (YYYY-MM-DDTHH:MM): "
+            );
+
+            try {
+                deliveryDeadline = LocalDateTime.parse(deadline);
+                break;
+            } catch (DateTimeParseException e) {
+                System.out.println("Use the format YYYY-MM-DDTHH:MM.");
+            }
+        }
+
+        ReplenishmentRequest request = new ReplenishmentRequest(
+                requestId,
+                storeId,
+                productId,
+                quantity,
+                currentStock,
+                priority,
+                requestDateTime,
+                expectedDemand,
+                deliveryDeadline
+        );
+
+        replenishmentManager.addRequest(request);
+
+        System.out.println("Replenishment request registered successfully.");
+    }
+
+    private static void displayPendingRequests() {
+
+        System.out.println("\n--- Pending Replenishment Requests ---");
+
+        if (replenishmentManager.isEmpty()) {
+            System.out.println("No pending requests.");
+            return;
+        }
+
+        for (ReplenishmentRequest request :
+                replenishmentManager.getPendingRequests()) {
+
+            System.out.println(request);
+            System.out.println(
+                    "Remaining Quantity: "
+                            + replenishmentManager.getRemainingQuantity(
+                                    request.getRequestId()
+                            )
+            );
+            System.out.println("--------------------");
+        }
+    }
+
+    private static void processReplenishmentRequests() {
+
+        System.out.println("\n--- Process Replenishment Requests ---");
+
+        if (replenishmentManager.isEmpty()) {
+            System.out.println("No pending requests to process.");
+            return;
+        }
+
+        Map<String, Integer> results =
+                replenishmentManager.processPendingRequests(
+                        inventoryManager
+                );
+
+        for (Map.Entry<String, Integer> entry : results.entrySet()) {
+
+            System.out.println(
+                    "Request " + entry.getKey()
+                            + " | Allocated: " + entry.getValue()
+            );
+
+            try {
+                System.out.println(
+                        "Still Required: "
+                                + replenishmentManager.getRemainingQuantity(
+                                        entry.getKey()
+                                )
+                );
+            } catch (IllegalArgumentException e) {
+                System.out.println("Request completed.");
+            }
+        }
+
+        saveData();
+    }
+
+    private static void cancelReplenishmentRequest() {
+
+        System.out.println("\n--- Cancel Replenishment Request ---");
+
+        String requestId = readText("Request ID: ");
+
+        if (replenishmentManager.cancelRequest(requestId)) {
+            System.out.println("Replenishment request cancelled.");
+        } else {
+            System.out.println("Pending request not found.");
         }
     }
 
