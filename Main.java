@@ -3,7 +3,9 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
@@ -40,6 +42,8 @@ public class Main {
 
     private static final Map<String, Product> products =
             new LinkedHashMap<>();
+
+    private static List<Product> sortedProducts = new ArrayList<>();
 
     private static final Map<String, Supplier> suppliers =
             new LinkedHashMap<>();
@@ -206,6 +210,7 @@ public class Main {
         categories.putAll(storage.loadCategories());
 
         products.putAll(storage.loadProducts(categories));
+        rebuildSortedProducts();
 
         storage.loadStores(inventoryManager);
 
@@ -359,6 +364,7 @@ public class Main {
 
         Product product = new Product(id, name, category, price);
         products.put(id, product);
+        rebuildSortedProducts();
 
         saveData();
 
@@ -385,13 +391,99 @@ public class Main {
         System.out.println("\n--- Search Product ---");
 
         String productId = readText("Enter Product ID: ");
-        Product product = products.get(productId);
+        Product product = binarySearchProduct(productId);
 
         if (product == null) {
             System.out.println("Product not found.");
         } else {
             System.out.println(product);
         }
+    }
+
+
+    private static void rebuildSortedProducts() {
+        sortedProducts = mergeSortProducts(new ArrayList<>(products.values()));
+    }
+
+    private static List<Product> mergeSortProducts(List<Product> productList) {
+
+        if (productList.size() <= 1) {
+            return productList;
+        }
+
+        int middle = productList.size() / 2;
+
+        List<Product> left = new ArrayList<>(
+                productList.subList(0, middle)
+        );
+
+        List<Product> right = new ArrayList<>(
+                productList.subList(middle, productList.size())
+        );
+
+        return mergeProducts(
+                mergeSortProducts(left),
+                mergeSortProducts(right)
+        );
+    }
+
+    private static List<Product> mergeProducts(
+            List<Product> left, List<Product> right) {
+
+        List<Product> merged = new ArrayList<>();
+        int leftIndex = 0;
+        int rightIndex = 0;
+
+        while (leftIndex < left.size() && rightIndex < right.size()) {
+
+            String leftId = left.get(leftIndex).getProductId();
+            String rightId = right.get(rightIndex).getProductId();
+
+            if (leftId.compareToIgnoreCase(rightId) <= 0) {
+                merged.add(left.get(leftIndex));
+                leftIndex++;
+            } else {
+                merged.add(right.get(rightIndex));
+                rightIndex++;
+            }
+        }
+
+        while (leftIndex < left.size()) {
+            merged.add(left.get(leftIndex));
+            leftIndex++;
+        }
+
+        while (rightIndex < right.size()) {
+            merged.add(right.get(rightIndex));
+            rightIndex++;
+        }
+
+        return merged;
+    }
+
+    private static Product binarySearchProduct(String productId) {
+
+        int low = 0;
+        int high = sortedProducts.size() - 1;
+
+        while (low <= high) {
+
+            int middle = low + (high - low) / 2;
+            Product current = sortedProducts.get(middle);
+            int comparison = current.getProductId().compareToIgnoreCase(productId);
+
+            if (comparison == 0) {
+                return current;
+            }
+
+            if (comparison < 0) {
+                low = middle + 1;
+            } else {
+                high = middle - 1;
+            }
+        }
+
+        return null;
     }
 
     private static void addStock() {
