@@ -2,8 +2,10 @@
 package service;
 
 import model.ReplenishmentRequest;
+
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,12 +17,14 @@ public class ReplenishmentRequestManager {
 
     private final PriorityQueue<ReplenishmentRequest> requests;
     private final Set<String> requestIds;
+    private final Map<String, Integer> remainingQuantities;
 
     public ReplenishmentRequestManager() {
 
         Comparator<ReplenishmentRequest> comparator =
                 Comparator.comparingInt(
-                        (ReplenishmentRequest r) -> r.getPriority().getLevel()
+                        (ReplenishmentRequest r) ->
+                                r.getPriority().getLevel()
                 ).reversed()
                 .thenComparingDouble(
                         r -> (double) r.getCurrentStockLevel()
@@ -40,6 +44,7 @@ public class ReplenishmentRequestManager {
 
         requests = new PriorityQueue<>(comparator);
         requestIds = new HashSet<>();
+        remainingQuantities = new HashMap<>();
     }
 
     public void addRequest(ReplenishmentRequest request) {
@@ -53,6 +58,11 @@ public class ReplenishmentRequestManager {
         }
 
         requests.add(request);
+
+        remainingQuantities.put(
+                request.getRequestId(),
+                request.getQuantityRequired()
+        );
     }
 
     public ReplenishmentRequest getNextRequest() {
@@ -65,6 +75,7 @@ public class ReplenishmentRequestManager {
 
         if (request != null) {
             requestIds.remove(request.getRequestId());
+            remainingQuantities.remove(request.getRequestId());
         }
 
         return request;
@@ -73,7 +84,9 @@ public class ReplenishmentRequestManager {
     public boolean cancelRequest(String requestId) {
 
         if (requestId == null || requestId.isBlank()) {
-            throw new IllegalArgumentException("Request ID cannot be empty.");
+            throw new IllegalArgumentException(
+                    "Request ID cannot be empty."
+            );
         }
 
         boolean removed = requests.removeIf(
@@ -82,6 +95,7 @@ public class ReplenishmentRequestManager {
 
         if (removed) {
             requestIds.remove(requestId);
+            remainingQuantities.remove(requestId);
         }
 
         return removed;
@@ -117,67 +131,104 @@ public class ReplenishmentRequestManager {
 
         for (ReplenishmentRequest request : pendingRequests) {
 
-            inventoryManager.getInventory(request.getStoreId());
+            String requestId = request.getRequestId();
+            String storeId = request.getStoreId();
+            String productId = request.getProductId();
 
-            int required = request.getQuantityRequired();
-            int available = 0;
+            inventoryManager.getInventory(storeId);
+
+            int remaining = remainingQuantities.getOrDefault(
+                    requestId,
+                    request.getQuantityRequired()
+            );
+
+            long available = 0;
 
             for (String centreId :
                     inventoryManager.getDistributionCentres().keySet()) {
 
                 available += inventoryManager.getStock(
                         centreId,
-                        request.getProductId()
+                        productId
                 );
             }
 
-            if (available < required) {
-                results.put(request.getRequestId(), 0);
+            int allocatedTotal = (int) Math.min(available, remaining);
+
+            if (allocatedTotal == 0) {
+                results.put(requestId, 0);
                 continue;
             }
 
-            int remaining = required;
+            int quantityToAllocate = allocatedTotal;
 
             for (String centreId :
                     inventoryManager.getDistributionCentres().keySet()) {
 
                 int centreStock = inventoryManager.getStock(
                         centreId,
-                        request.getProductId()
+                        productId
                 );
 
-                if (centreStock == 0) {
+                if (centreStock <= 0) {
                     continue;
                 }
 
-                int allocated = Math.min(centreStock, remaining);
+                int allocated = Math.min(
+                        centreStock,
+                        quantityToAllocate
+                );
 
                 inventoryManager.removeStock(
                         centreId,
-                        request.getProductId(),
+                        productId,
                         allocated
                 );
 
-                remaining -= allocated;
+                quantityToAllocate -= allocated;
 
-                if (remaining == 0) {
+                if (quantityToAllocate == 0) {
                     break;
                 }
             }
 
             inventoryManager.addStock(
-                    request.getStoreId(),
-                    request.getProductId(),
-                    required
+                    storeId,
+                    productId,
+                    allocatedTotal
             );
 
-            results.put(request.getRequestId(), required);
+            int outstanding = remaining - allocatedTotal;
 
-            requests.remove(request);
-            requestIds.remove(request.getRequestId());
+            results.put(requestId, allocatedTotal);
+
+            if (outstanding == 0) {
+                requests.remove(request);
+                requestIds.remove(requestId);
+                remainingQuantities.remove(requestId);
+            } else {
+                remainingQuantities.put(requestId, outstanding);
+            }
         }
 
         return results;
+    }
+
+    public int getRemainingQuantity(String requestId) {
+
+        if (requestId == null || requestId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Request ID cannot be empty."
+            );
+        }
+
+        if (!requestIds.contains(requestId)) {
+            throw new IllegalArgumentException(
+                    "Request not found."
+            );
+        }
+
+        return remainingQuantities.get(requestId);
     }
 
     public int getRequestCount() {
