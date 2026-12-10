@@ -4,6 +4,7 @@ package service;
 import model.DemandRecord;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +56,27 @@ public class DemandAnalysisManager {
                     record.getQuantitySold(),
                     Integer::sum
             );
+        }
+
+        return demand;
+    }
+
+    public Map<String, Map<String, Integer>> getStoreProductDemand() {
+
+        Map<String, Map<String, Integer>> demand = new HashMap<>();
+
+        for (DemandRecord record : records) {
+
+            demand
+                    .computeIfAbsent(
+                            record.getStoreId(),
+                            key -> new HashMap<>()
+                    )
+                    .merge(
+                            record.getProductId(),
+                            record.getQuantitySold(),
+                            Integer::sum
+                    );
         }
 
         return demand;
@@ -118,9 +140,7 @@ public class DemandAnalysisManager {
             }
         }
 
-        result.sort(
-                Map.Entry.comparingByValue()
-        );
+        result.sort(Map.Entry.comparingByValue());
 
         return result;
     }
@@ -149,6 +169,96 @@ public class DemandAnalysisManager {
         );
 
         return result;
+    }
+
+    public Map<String, Map<Integer, Integer>> getSeasonalDemandByProduct() {
+
+        Map<String, Map<Integer, Integer>> seasonalDemand =
+                new HashMap<>();
+
+        for (DemandRecord record : records) {
+
+            String productId = record.getProductId();
+            int month = record.getSaleDate().getMonthValue();
+
+            seasonalDemand
+                    .computeIfAbsent(productId, key -> new HashMap<>())
+                    .merge(
+                            month,
+                            record.getQuantitySold(),
+                            Integer::sum
+                    );
+        }
+
+        return seasonalDemand;
+    }
+
+    public Map<String, Map<YearMonth, Integer>>
+            getUnusuallyHighDemand(double multiplier) {
+
+        if (!Double.isFinite(multiplier) || multiplier <= 1.0) {
+            throw new IllegalArgumentException(
+                    "Multiplier must be greater than 1."
+            );
+        }
+
+        Map<String, Map<YearMonth, Integer>> monthlyDemand =
+                new HashMap<>();
+
+        for (DemandRecord record : records) {
+
+            String productId = record.getProductId();
+            YearMonth month = YearMonth.from(record.getSaleDate());
+
+            monthlyDemand
+                    .computeIfAbsent(productId, key -> new HashMap<>())
+                    .merge(
+                            month,
+                            record.getQuantitySold(),
+                            Integer::sum
+                    );
+        }
+
+        Map<String, Map<YearMonth, Integer>> unusualDemand =
+                new HashMap<>();
+
+        for (Map.Entry<String, Map<YearMonth, Integer>> product :
+                monthlyDemand.entrySet()) {
+
+            Map<YearMonth, Integer> months = product.getValue();
+
+            if (months.size() < 3) {
+                continue;
+            }
+
+            double totalDemand = 0;
+
+            for (int quantity : months.values()) {
+                totalDemand += quantity;
+            }
+
+            double averageDemand = totalDemand / months.size();
+            double threshold = averageDemand * multiplier;
+
+            Map<YearMonth, Integer> unusualMonths = new HashMap<>();
+
+            for (Map.Entry<YearMonth, Integer> month :
+                    months.entrySet()) {
+
+                if (month.getValue() > threshold) {
+                    unusualMonths.put(
+                            month.getKey(),
+                            month.getValue()
+                    );
+                }
+            }
+
+            if (!unusualMonths.isEmpty()) {
+                unusualDemand.put(product.getKey(), unusualMonths);
+            }
+        }
+
+        return unusualDemand;
     }
 
     public int getRecordCount() {

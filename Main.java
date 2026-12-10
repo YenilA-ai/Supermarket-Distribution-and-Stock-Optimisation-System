@@ -142,6 +142,15 @@ public class Main {
                     case 24:
                         cancelReplenishmentRequest();
                         break;
+                    case 25:
+                        displaySeasonalProductDemand();
+                        break;
+                    case 26:
+                        displayUnusuallyHighDemand();
+                        break;
+                    case 27:
+                        displayHighDemandStockShortages();
+                        break;
                     case 0:
                         saveData();
                         running = false;
@@ -185,6 +194,9 @@ public class Main {
         System.out.println("22. View Pending Replenishment Requests");
         System.out.println("23. Process Replenishment Requests");
         System.out.println("24. Cancel Replenishment Request");
+        System.out.println("25. View Seasonal Product Demand");
+        System.out.println("26. Detect Unusually High Product Demand");
+        System.out.println("27. View High-Demand Stock Shortages");
         System.out.println("0. Exit");
         System.out.println("===============================");
     }
@@ -727,6 +739,148 @@ public class Main {
         }
     }
 
+
+    private static void displaySeasonalProductDemand() {
+
+        System.out.println("\n--- Seasonal Product Demand ---");
+
+        Map<String, Map<Integer, Integer>> seasonalDemand =
+                demandManager.getSeasonalDemandByProduct();
+
+        if (seasonalDemand.isEmpty()) {
+            System.out.println("No demand records available.");
+            return;
+        }
+
+        for (Product product : products.values()) {
+
+            Map<Integer, Integer> monthlyDemand =
+                    seasonalDemand.get(product.getProductId());
+
+            if (monthlyDemand == null || monthlyDemand.isEmpty()) {
+                continue;
+            }
+
+            System.out.println(
+                    "\nProduct: " + product.getProductName()
+                            + " (" + product.getProductId() + ")"
+            );
+
+            for (Map.Entry<Integer, Integer> entry :
+                    new java.util.TreeMap<>(monthlyDemand).entrySet()) {
+
+                String monthName =
+                        java.time.Month.of(entry.getKey()).toString();
+
+                System.out.println(
+                        monthName + " | Total Sold: " + entry.getValue()
+                );
+            }
+        }
+    }
+
+    private static void displayUnusuallyHighDemand() {
+
+        System.out.println("\n--- Unusually High Product Demand ---");
+
+        double multiplier = 2.0;
+
+        Map<String, Map<java.time.YearMonth, Integer>> unusualDemand =
+                demandManager.getUnusuallyHighDemand(multiplier);
+
+        if (unusualDemand.isEmpty()) {
+            System.out.println("No unusually high demand detected.");
+            return;
+        }
+
+        System.out.println(
+                "Demand threshold: More than " + multiplier
+                        + " times the average monthly demand."
+        );
+
+        for (Map.Entry<String, Map<java.time.YearMonth, Integer>> productEntry :
+                unusualDemand.entrySet()) {
+
+            Product product = products.get(productEntry.getKey());
+
+            String productName = product == null
+                    ? "Unknown Product"
+                    : product.getProductName();
+
+            System.out.println(
+                    "\nProduct: " + productName
+                            + " (" + productEntry.getKey() + ")"
+            );
+
+            for (Map.Entry<java.time.YearMonth, Integer> monthEntry :
+                    new java.util.TreeMap<>(productEntry.getValue()).entrySet()) {
+
+                System.out.println(
+                        monthEntry.getKey()
+                                + " | Quantity Sold: " + monthEntry.getValue()
+                );
+            }
+        }
+    }
+
+    private static void displayHighDemandStockShortages() {
+
+        System.out.println("\n--- High-Demand Stock Shortages ---");
+
+        if (demandManager.getRecordCount() == 0) {
+            System.out.println("No demand records available.");
+            return;
+        }
+
+        int minimumDemand = readInteger("Minimum total demand: ");
+        int stockThreshold = readInteger("Stock threshold: ");
+
+        Map<String, Map<String, Integer>> storeProductDemand =
+                demandManager.getStoreProductDemand();
+
+        Map<String, Map<String, Integer>> shortages =
+                inventoryManager.findHighDemandStockShortages(
+                        storeProductDemand,
+                        minimumDemand,
+                        stockThreshold
+                );
+
+        if (shortages.isEmpty()) {
+            System.out.println("No high-demand stock shortages found.");
+            return;
+        }
+
+        for (Map.Entry<String, Map<String, Integer>> storeEntry :
+                shortages.entrySet()) {
+
+            Store store = inventoryManager.getStores().get(storeEntry.getKey());
+            String storeName = store == null
+                    ? "Unknown Store"
+                    : store.getStoreName();
+
+            System.out.println("\nStore: " + storeName
+                    + " (" + storeEntry.getKey() + ")");
+
+            for (Map.Entry<String, Integer> productEntry :
+                    storeEntry.getValue().entrySet()) {
+
+                Product product = products.get(productEntry.getKey());
+                String productName = product == null
+                        ? "Unknown Product"
+                        : product.getProductName();
+
+                int totalDemand = storeProductDemand
+                        .get(storeEntry.getKey())
+                        .get(productEntry.getKey());
+
+                System.out.println(
+                        productName + " (" + productEntry.getKey() + ")"
+                                + " | Total Demand: " + totalDemand
+                                + " | Current Stock: " + productEntry.getValue()
+                );
+            }
+        }
+    }
 
     private static void registerReplenishmentRequest() {
 

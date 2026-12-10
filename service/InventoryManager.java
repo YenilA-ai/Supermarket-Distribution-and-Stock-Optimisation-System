@@ -85,7 +85,6 @@ public class InventoryManager {
         return inventory;
     }
 
-
     public Map<String, Integer> searchProduct(String productId) {
 
         validateProductId(productId);
@@ -143,6 +142,60 @@ public class InventoryManager {
                 results.put(
                         entry.getKey(),
                         Collections.unmodifiableMap(lowStock)
+                );
+            }
+        }
+
+        return Collections.unmodifiableMap(results);
+    }
+
+    public Map<String, Map<String, Integer>> findHighDemandStockShortages(
+            Map<String, Map<String, Integer>> storeProductDemand,
+            int minimumDemand,
+            int stockThreshold) {
+
+        if (storeProductDemand == null) {
+            throw new IllegalArgumentException(
+                    "Store demand data cannot be null.");
+        }
+
+        if (minimumDemand < 0 || stockThreshold < 0) {
+            throw new IllegalArgumentException(
+                    "Demand and stock thresholds cannot be negative.");
+        }
+
+        Map<String, Map<String, Integer>> results =
+                new LinkedHashMap<>();
+
+        for (String storeId : stores.keySet()) {
+
+            Map<String, Integer> productDemand =
+                    storeProductDemand.get(storeId);
+
+            if (productDemand == null) {
+                continue;
+            }
+
+            Map<String, Integer> shortages = new LinkedHashMap<>();
+
+            for (Map.Entry<String, Integer> entry :
+                    productDemand.entrySet()) {
+
+                String productId = entry.getKey();
+                int demand = entry.getValue();
+                int currentStock = getStock(storeId, productId);
+
+                if (demand >= minimumDemand
+                        && currentStock <= stockThreshold) {
+
+                    shortages.put(productId, currentStock);
+                }
+            }
+
+            if (!shortages.isEmpty()) {
+                results.put(
+                        storeId,
+                        Collections.unmodifiableMap(shortages)
                 );
             }
         }
