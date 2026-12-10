@@ -8,12 +8,15 @@ import model.DistributionCentre;
 import model.Supplier;
 import model.Inventory;
 import model.DemandRecord;
+import model.ReplenishmentRequest;
+import model.RequestPriority;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -260,6 +263,83 @@ public class FileStorageManager {
                             LocalDate.parse(fields[3])
                     )
             );
+        }
+    }
+
+    public void saveReplenishmentRequests(
+            ReplenishmentRequestManager manager) throws IOException {
+
+        List<String> lines = new ArrayList<>();
+
+        for (ReplenishmentRequest request :
+                manager.getPendingRequests()) {
+
+            lines.add(
+                    encode(request.getRequestId()) + "|"
+                            + encode(request.getStoreId()) + "|"
+                            + encode(request.getProductId()) + "|"
+                            + request.getQuantityRequired() + "|"
+                            + request.getCurrentStockLevel() + "|"
+                            + request.getPriority().name() + "|"
+                            + request.getRequestDateTime() + "|"
+                            + request.getExpectedDemand() + "|"
+                            + request.getDeliveryDeadline() + "|"
+                            + manager.getRemainingQuantity(
+                                    request.getRequestId()
+                            )
+            );
+        }
+
+        writeFile("replenishment_requests.txt", lines);
+    }
+
+    public void loadReplenishmentRequests(
+            ReplenishmentRequestManager manager) throws IOException {
+
+        for (String line : readFile("replenishment_requests.txt")) {
+
+            String[] fields = line.split("\\|", -1);
+
+            if (fields.length != 10) {
+                continue;
+            }
+
+            String requestId = decode(fields[0]);
+            String storeId = decode(fields[1]);
+            String productId = decode(fields[2]);
+
+            int quantityRequired = Integer.parseInt(fields[3]);
+            int currentStockLevel = Integer.parseInt(fields[4]);
+
+            RequestPriority priority =
+                    RequestPriority.valueOf(fields[5]);
+
+            LocalDateTime requestDateTime =
+                    LocalDateTime.parse(fields[6]);
+
+            double expectedDemand =
+                    Double.parseDouble(fields[7]);
+
+            LocalDateTime deliveryDeadline =
+                    LocalDateTime.parse(fields[8]);
+
+            int remainingQuantity =
+                    Integer.parseInt(fields[9]);
+
+            ReplenishmentRequest request =
+                    new ReplenishmentRequest(
+                            requestId,
+                            storeId,
+                            productId,
+                            quantityRequired,
+                            currentStockLevel,
+                            priority,
+                            requestDateTime,
+                            expectedDemand,
+                            deliveryDeadline
+                    );
+
+            manager.restoreRequest(request, remainingQuantity);
         }
     }
 

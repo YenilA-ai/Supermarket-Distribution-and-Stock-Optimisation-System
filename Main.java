@@ -205,6 +205,8 @@ public class Main {
 
         storage.loadDemandRecords(demandManager);
 
+        storage.loadReplenishmentRequests(replenishmentManager);
+
         System.out.println("Saved data loaded successfully.");
     }
 
@@ -220,6 +222,7 @@ public class Main {
             storage.saveSuppliers(suppliers);
             storage.saveInventory(inventoryManager);
             storage.saveDemandRecords(demandManager);
+            storage.saveReplenishmentRequests(replenishmentManager);
 
             System.out.println("Data saved successfully.");
 
@@ -797,6 +800,7 @@ public class Main {
         );
 
         replenishmentManager.addRequest(request);
+        saveData();
 
         System.out.println("Replenishment request registered successfully.");
     }
@@ -867,6 +871,7 @@ public class Main {
         String requestId = readText("Request ID: ");
 
         if (replenishmentManager.cancelRequest(requestId)) {
+            saveData();
             System.out.println("Replenishment request cancelled.");
         } else {
             System.out.println("Pending request not found.");

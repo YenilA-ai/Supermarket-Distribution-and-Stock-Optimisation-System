@@ -65,6 +65,32 @@ public class ReplenishmentRequestManager {
         );
     }
 
+    public void restoreRequest(
+            ReplenishmentRequest request,
+            int remainingQuantity) {
+
+        if (request == null) {
+            throw new IllegalArgumentException("Request cannot be null.");
+        }
+
+        if (remainingQuantity <= 0
+                || remainingQuantity > request.getQuantityRequired()) {
+            throw new IllegalArgumentException(
+                    "Invalid remaining quantity."
+            );
+        }
+
+        if (!requestIds.add(request.getRequestId())) {
+            throw new IllegalArgumentException("Duplicate request ID.");
+        }
+
+        requests.add(request);
+        remainingQuantities.put(
+                request.getRequestId(),
+                remainingQuantity
+        );
+    }
+
     public ReplenishmentRequest getNextRequest() {
         return requests.peek();
     }
