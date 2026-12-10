@@ -8,6 +8,7 @@ import model.DistributionCentre;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 
 public class InventoryManager {
 
@@ -82,6 +83,79 @@ public class InventoryManager {
         }
 
         return inventory;
+    }
+
+
+    public Map<String, Integer> searchProduct(String productId) {
+
+        validateProductId(productId);
+
+        Map<String, Integer> results = new LinkedHashMap<>();
+
+        for (Map.Entry<String, Inventory> entry : inventories.entrySet()) {
+
+            int quantity = entry.getValue().getStock(productId);
+
+            if (quantity > 0) {
+                results.put(entry.getKey(), quantity);
+            }
+        }
+
+        return Collections.unmodifiableMap(results);
+    }
+
+    public Map<String, Integer> findDistributionCentresHoldingProduct(
+            String productId) {
+
+        validateProductId(productId);
+
+        Map<String, Integer> results = new LinkedHashMap<>();
+
+        for (String centreId : distributionCentres.keySet()) {
+
+            int quantity = getInventory(centreId).getStock(productId);
+
+            if (quantity > 0) {
+                results.put(centreId, quantity);
+            }
+        }
+
+        return Collections.unmodifiableMap(results);
+    }
+
+    public Map<String, Map<String, Integer>> findProductsBelowThreshold(
+            int threshold) {
+
+        if (threshold < 0) {
+            throw new IllegalArgumentException(
+                    "Threshold cannot be negative.");
+        }
+
+        Map<String, Map<String, Integer>> results =
+                new LinkedHashMap<>();
+
+        for (Map.Entry<String, Inventory> entry : inventories.entrySet()) {
+
+            Map<String, Integer> lowStock =
+                    entry.getValue().getProductsBelowThreshold(threshold);
+
+            if (!lowStock.isEmpty()) {
+                results.put(
+                        entry.getKey(),
+                        Collections.unmodifiableMap(lowStock)
+                );
+            }
+        }
+
+        return Collections.unmodifiableMap(results);
+    }
+
+    private void validateProductId(String productId) {
+
+        if (productId == null || productId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Product ID cannot be empty.");
+        }
     }
 
     public Map<String, Store> getStores() {
